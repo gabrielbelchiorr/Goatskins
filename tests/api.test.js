@@ -924,3 +924,41 @@ test('recuperação de senha também libera o limitador persistente de login',as
   assert.equal(dbLer('SELECT n FROM auth_rate_limits WHERE chave=?',chave).length,0);
   assert.equal((await cliente().post('/api/login',{email:p.email,senha:'NovaSenha123'})).status,200);
 });
+
+test("IDOR: pedido de outra pessoa não é lido, atualizado nem listado, mesmo com o ID público certo", async () => {
+  const adm = await adminLogado(), s = await pagoSorteio(adm), a = await novoUsuario(), b = await novoUsuario();
+  const p = (await pedir(a.c, s, [9])).dados; assert.match(p.id, /^[a-f0-9]{32}$/);
+  assert.equal((await a.c.get("/api/pedidos/" + p.id)).status, 200);                       // controle: o dono vê
+  assert.equal((await b.c.get("/api/pedidos/" + p.id)).status, 404);
+  assert.equal((await b.c.post("/api/pedidos/" + p.id + "/atualizar")).status, 404);
+  assert.ok(!(await b.c.get("/api/pedidos")).dados.some(x => x.id === p.id));
+  assert.equal((await b.c.get("/api/pedidos/pendente")).dados, null);
+  assert.equal((await cliente().get("/api/pedidos/" + p.id)).status, 401);                // sem sessão
+  assert.equal(dbLer("SELECT status FROM pedidos WHERE public_id=?", p.id)[0].status, "PENDING");
+});
+
+test("papel e flags enviados no corpo do cadastro e da conta são ignorados (sem elevação a admin)", async () => {
+  const c = cliente(), email = "mass-assign-" + (++seq) + "@teste.com", extras = { role: "SUPER_ADMIN", status: "ACTIVE", email_verificado: 1, id: 1 };
+  const r = await c.post("/api/registro", { nome: "Pessoa Comum", email, senha: "Fixa9Kp2x", maior18: true, consentimento: true, ...extras });
+  assert.equal(r.status, 200);
+  assert.equal((await c.post("/api/confirmar-cadastro", { token: r.dados.token, codigo: tokenDe(email, /é: (\d{6})/) })).status, 200);
+  assert.equal(dbLer("SELECT role FROM users WHERE email=?", email)[0].role, "USER");
+  const login = await c.post("/api/login", { email, senha: "Fixa9Kp2x", role: "SUPER_ADMIN" });
+  assert.equal(login.status, 200); assert.equal(login.dados.mfaRequired, undefined);
+  assert.equal((await c.put("/api/conta", { nome: "Pessoa Comum", role: "ADMIN" })).status, 200);
+  assert.equal(dbLer("SELECT role FROM users WHERE email=?", email)[0].role, "USER");
+  assert.equal((await c.get("/api/conta")).dados.role, "USER");
+  for (const rota of ["/api/admin/dashboard", "/api/admin/usuarios", "/api/admin/pedidos", "/api/admin/logs"])
+    assert.equal((await c.get(rota)).status, 403, rota);
+  assert.equal((await c.put("/api/admin/usuarios/1/papel", { role: "USER" })).status, 403);
+});
+
+test("não existe página /admin; a API administrativa exige sessão e papel", async () => {
+  for (const rota of ["/admin", "/admin/", "/admin.html", "/painel", "/.env", "/server.js", "/src/config.js"])
+    assert.equal((await fetch(BASE + rota, { redirect: "manual" })).status, rota === "/.env" ? 403 : 404, rota);
+  for (const rota of ["/api/admin/dashboard", "/api/admin/usuarios", "/api/admin/logs"])
+    assert.equal((await cliente().get(rota)).status, 401, rota);
+  const { c } = await novoUsuario();
+  assert.equal((await c.get("/api/admin/dashboard")).status, 403);
+  assert.equal((await c.chamar("GET", "/api/admin/dashboard", undefined, { "X-Forwarded-For": "127.0.0.1", "X-Role": "SUPER_ADMIN" })).status, 403);
+});
