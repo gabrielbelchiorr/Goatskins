@@ -319,10 +319,18 @@ const rotas = [
   /* Administração: pedidos e reembolsos pendentes */
   ["GET", /^\/api\/admin\/pedidos$/, async () => {
     await liberarSeVencido();
-    return { receita: (await db.get("SELECT COALESCE(SUM(total_centavos),0) n FROM pedidos WHERE status='PAID'")).n / 100,
+    return { receita: (await db.get("SELECT COALESCE(SUM(total_centavos),0) n FROM pedidos WHERE status='PAID' AND COALESCE(pago_em, criado_em) >= COALESCE((SELECT v FROM settings WHERE k='receita_desde'), '')")).n / 100,
+      receita_desde: ((await db.get("SELECT v FROM settings WHERE k='receita_desde'")) || {}).v || null,
       pedidos: (await db.all("SELECT p.public_id id, p.status, (p.total_centavos/100.0)::float8 total, p.numeros, p.criado_em, p.pago_em, p.mp_order_id, p.mp_creation_uncertain, p.mp_status, p.expira_em, c.premio, u.nome, u.email FROM pedidos p JOIN campaigns c ON c.id=p.campaign_id JOIN users u ON u.id=p.user_id ORDER BY CASE WHEN p.status='PENDING' THEN 0 ELSE 1 END, CASE WHEN p.status='PENDING' THEN p.id END ASC, p.id DESC LIMIT 200"))
         .map(({ mp_status, ...p }) => ({ ...p, revisao_pagamento: precisaRevisao(p), estorno_mp: p.status === "PAID" && ["refunded", "charged_back"].includes(mp_status) ? mp_status : null })) };
   }, "admin"],
+  /* Zera só o contador "Receita confirmada" do painel (ex.: depois de pagamentos de teste). Os pedidos continuam no banco. */
+  ["POST", /^\/api\/admin\/receita\/zerar$/, async ctx => {
+    const desde = agora();
+    await db.run("INSERT INTO settings(k,v) VALUES('receita_desde',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", [desde]);
+    await audit(ctx.user.id, "RECEITA_ZERADA", "contador a partir de " + desde, ctx.ip);
+    return { ok: true, receita_desde: desde };
+  }, "super"],
   ["POST", /^\/api\/admin\/pedidos\/([a-f0-9]{32})\/reembolsado$/, async ctx => { // o admin devolve o dinheiro no painel do Mercado Pago e marca aqui
     await tx(async () => {
       const r = await db.run("UPDATE pedidos SET status='REFUNDED', atualizado_em=? WHERE public_id=? AND status='REFUND_NEEDED'", [agora(), ctx.params[0]]);
