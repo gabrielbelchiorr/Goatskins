@@ -261,6 +261,23 @@ function avisoRapido(texto, sucesso = true) {
   setTimeout(() => item.remove(), sucesso ? 4000 : 7000);
 }
 
+/* Esqueletos de carregamento: formas cinzas com o mesmo brilho da foto do card, enquanto os dados chegam. */
+function esqueleto(tipo, n = 3, tag = tipo === 'card' ? 'div' : 'li') {
+  return Array.from({length: n}, () => {
+    const el = h(tag, 'sk sk-' + tipo + ' skeleton'); el.setAttribute('aria-hidden', 'true');
+    if (tipo === 'card') el.append(h('span', 'sk-block sk-photo'), h('span', 'sk-block sk-line w70'), h('span', 'sk-block sk-line w40'), h('span', 'sk-block sk-btn'));
+    else el.append(h('span', 'sk-block sk-line w60'), h('span', 'sk-block sk-line w80'), h('span', 'sk-block sk-line w30'));
+    return el;
+  });
+}
+function esqueletoConta() {
+  const w = h('div', 'account-shell'), g = h('div', 'account-grid'), id = h('div', 'sk sk-identity skeleton');
+  w.setAttribute('aria-busy', 'true'); id.setAttribute('aria-hidden', 'true');
+  id.append(h('span', 'sk-block sk-avatar'), h('span', 'sk-block sk-line w40'));
+  for (let i = 0; i < 2; i++) { const c = h('div', 'sk sk-panel skeleton'); c.setAttribute('aria-hidden', 'true'); c.append(h('span', 'sk-block sk-line w40'), h('span', 'sk-block sk-line w80'), h('span', 'sk-block sk-input'), h('span', 'sk-block sk-input'), h('span', 'sk-block sk-btn')); g.append(c); }
+  w.append(h('p', 'sr-only', 'Carregando sua conta…'), id, g); return w;
+}
+
 /* Componentes de apresentação. As rotas, os corpos e as regras do servidor são preservados. */
 function mostrarFeedback(el, texto, sucesso = false) {
   el.classList.toggle('is-success', sucesso); el.setAttribute('role', sucesso ? 'status' : 'alert');
@@ -1057,15 +1074,17 @@ function pedidoModal(p0) {
 async function carregarPedidos() {
   const ul=$("pedList"), vazio=$("noPed");ul.innerHTML="";
   if(!S.eu){vazio.hidden=true;return;}
+  ul.replaceChildren(...esqueleto("row",3)); ul.setAttribute("aria-busy","true");
   try {
-    const ps=await api("/api/pedidos");vazio.hidden=ps.length>0;
+    const ps=await api("/api/pedidos");ul.replaceChildren();vazio.hidden=ps.length>0;
     ps.forEach(p=>{const li=h("li","hrow"), t=h("div"), numbers=h('p',null,'Números: '+p.numeros.join(', ')+' · '); numbers.append(h('span','money',brl(p.total))); t.append(h("b",null,p.premio),
       numbers,
       h("p","muted",STATUS_PEDIDO[p.status]||p.status));
       if(p.status==="PENDING")t.append(botao(p.pix?"Voltar ao Pix":"Acompanhar pedido","alt",()=>pedidoModal(p)));
       li.append(t);ul.append(li);
     });
-  } catch(e){vazio.hidden=true;}
+  } catch(e){ul.replaceChildren();vazio.hidden=true;}
+  finally{ul.removeAttribute("aria-busy");}
 }
 
 /* ---------- Tela da roleta ----------
@@ -1087,6 +1106,7 @@ function roleta(c) {
 /* ---------- Minha conta ---------- */
 async function conta() {
   if (!S.eu.celular_preenchido) return celularModal();
+  openModal(true, esqueletoConta());
   const p = await api("/api/conta"), nome = campo("Nome", "text", p.nome), tel = campo("Celular com DDD", "tel", p.telefone || ""), err = h("p", "err");
   tel.i.value = (p.celular || p.telefone || "").replace(/^\+55/, "");
   mascaraCelular(tel.i); tel.i.dispatchEvent(new Event("input"));
@@ -1157,7 +1177,7 @@ async function painel(aba, editar, mensagem = '') {
   if (abaAtiva && linha.scrollWidth > linha.clientWidth) linha.scrollLeft = Math.max(0, abaAtiva.offsetLeft - linha.offsetLeft - 20);
   const atual = painelAtual;
   retomarPainelAdmin = () => openModal(true, atual.titulo, atual.tabs, atual.corpo);
-  const carregando = h("p", "muted admin-loading", "Carregando…"); corpo.append(carregando);
+  const carregando = h("div", "admin-loading"); carregando.append(h("p", "sr-only", "Carregando…"), ...esqueleto("row", 4, "div")); corpo.append(carregando);
   if (mensagem) { const note = h('p', 'err'); mostrarFeedback(note, mensagem, true); corpo.append(note); }
   const f = { painel: abaPainel, sorteios: abaSorteios, predefinicoes: abaPredefinicoes, pedidos: abaPedidos, entregas: abaEntregas, usuarios: abaUsuarios, logs: abaLogs, visual: abaVisual }[aba];
   Promise.resolve(f(corpo, editar)).catch(e => corpo.append(h("p", "err", e.message)))
@@ -1671,6 +1691,7 @@ carregar().then(async () => {
   if(limpo.hash.includes("redefinir")) limpo.hash="";
   if(limpo.href!==location.href)history.replaceState(null,"",limpo.pathname+limpo.search+limpo.hash);
 }).catch(() => {
+  document.querySelectorAll(".sk").forEach(el => el.remove()); // sem dados: não deixa esqueleto piscando para sempre
   if (window.GoatskinsLoading) window.GoatskinsLoading.fail();
   else aviso("Não foi possível carregar", "A conexão demorou ou o serviço está temporariamente indisponível. Atualize a página para tentar novamente.");
 });

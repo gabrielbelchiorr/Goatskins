@@ -928,6 +928,19 @@ h2::before{width:3px;height:23px;border-radius:2px;background:var(--gold);box-sh
 .skeleton::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(100deg,transparent 20%,#ffffff07 45%,transparent 70%);transform:translateX(-100%);animation:skeleton-sweep 1.3s ease-in-out infinite}
 .skeleton img{opacity:0}
 @keyframes skeleton-sweep{to{transform:translateX(100%)}}
+.sk{display:flex;flex-direction:column;gap:10px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface-soft);list-style:none}
+.sk-card{padding:0 0 16px;min-height:330px}
+.sk-card .sk-line,.sk-card .sk-btn{margin:0 16px}
+.sk-row{margin-bottom:10px}
+.sk-block{display:block;border-radius:6px;background:#ffffff0d}
+.sk-photo{height:190px;border-radius:12px 12px 0 0}
+.sk-line{height:12px}.w30{width:30%}.w40{width:40%}.w60{width:60%}.w70{width:70%}.w80{width:80%}
+.sk-btn{height:38px;margin-top:auto;border-radius:8px}
+.sk-input{height:40px;border-radius:8px}
+.sk-panel{min-height:240px}
+.sk-identity{flex-direction:row;align-items:center;margin-bottom:16px}
+.sk-avatar{width:48px;height:48px;border-radius:50%;flex:none}
+@media (prefers-reduced-motion:reduce){.skeleton::after{animation:none}}
 .how-heading{margin-top:36px}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .steps li{position:relative;min-height:0;padding:17px 0 10px;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
@@ -1315,7 +1328,7 @@ main.legal{max-width:860px;padding:clamp(24px,5vw,64px) clamp(20px,5vw,48px) 64p
 .sale-rules dt{margin:0 0 5px;color:var(--text);font-size:13px;font-weight:600}
 .sale-rules dd{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
 .admin-body[aria-busy=true]>:not(.admin-loading){opacity:.45;transition:opacity var(--duration)}
-.admin-loading{margin:12px 0;font-size:13px}
+.admin-loading{display:flex;flex-direction:column;gap:10px;margin:12px 0}
 .admin-ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:10px;margin:0 0 20px}
 .admin-op{display:grid;gap:4px;justify-items:start;min-height:76px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft);color:var(--text);text-align:left;box-shadow:none}
 .dialog .btn.admin-op{border-color:var(--line);background:var(--surface-soft);color:var(--text)}
