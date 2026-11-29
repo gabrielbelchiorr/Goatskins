@@ -11,7 +11,8 @@ const rotas = [
     const agoraMs = Date.now();
     const [operacao, usuarios, verificados, sorteios, participacoes, participacoesHoje, participacoesSemana, porSorteio, ultimas] = await Promise.all([
       db.get(`SELECT
-        (SELECT COALESCE(SUM(total_centavos),0) FROM pedidos WHERE status='PAID') receita_centavos,
+        (SELECT COALESCE(SUM(total_centavos),0) FROM pedidos WHERE status='PAID' AND COALESCE(pago_em, criado_em) >= COALESCE((SELECT v FROM settings WHERE k='receita_desde'), '')) receita_centavos,
+        (SELECT v FROM settings WHERE k='receita_desde') receita_desde,
         (SELECT COUNT(*) FROM pedidos WHERE status='PENDING') pix_pendentes,
         (SELECT COUNT(*) FROM pedidos WHERE status='PENDING' AND ((mp_creation_uncertain=1 AND criado_em<=?) OR (expira_em>0 AND expira_em<=?))) pix_revisao,
         (SELECT COUNT(*) FROM pedidos WHERE status='REFUND_NEEDED') reembolsos,
@@ -32,7 +33,7 @@ const rotas = [
     ]);
     const o = operacao || {};
     return {
-      operacao: { receita: (o.receita_centavos || 0) / 100, pix_pendentes: o.pix_pendentes || 0, pix_revisao: o.pix_revisao || 0,
+      operacao: { receita: (o.receita_centavos || 0) / 100, receita_desde: o.receita_desde || null, pix_pendentes: o.pix_pendentes || 0, pix_revisao: o.pix_revisao || 0,
         reembolsos: o.reembolsos || 0, estornos: o.estornos || 0, entregas: o.entregas || 0, prontos_para_sorteio: o.prontos_para_sorteio || 0 },
       usuarios, verificados, sorteios, participacoes,
       hoje: participacoesHoje.n, semana: participacoesSemana.n, porSorteio, ultimas

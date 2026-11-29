@@ -1188,7 +1188,7 @@ async function abaPainel(box) {
   const d = await api("/api/admin/dashboard"), o = d.operacao || {};
   // O que exige ação aparece primeiro, com atalho para a aba onde ela é resolvida.
   const pend = h("section", "admin-ops"); pend.setAttribute("aria-label", "Pendências operacionais");
-  const receita = h("div", "admin-op is-neutral"); receita.append(h("small", null, "Receita confirmada"), h("strong", "money", brl(o.receita || 0)));
+  const receita = h("div", "admin-op is-neutral"); receita.append(h("small", null, "Receita confirmada" + (o.receita_desde ? " desde " + dataHora(o.receita_desde) : "")), h("strong", "money", brl(o.receita || 0)));
   pend.append(receita);
   [["Pix aguardando pagamento", o.pix_pendentes, "pedidos", false], ["Pix para revisar", o.pix_revisao, "pedidos", true], ["Reembolsos a fazer", o.reembolsos, "pedidos", true],
     ["Estornos/chargebacks", o.estornos, "pedidos", true], ["Prêmios a entregar", o.entregas, "entregas", true], ["Prontos para sortear", o.prontos_para_sorteio, "sorteios", true]]
@@ -1535,7 +1535,11 @@ async function abaSorteios(box, entrada) {
 }
 
 async function abaPedidos(box) {
-  const d = await api("/api/admin/pedidos"), err = h("p", "err"), st = h("div", "stat", "Receita confirmada"); st.prepend(h("b", 'money', brl(d.receita))); box.append(st, err);
+  const d = await api("/api/admin/pedidos"), err = h("p", "err"), st = h("div", "stat", "Receita confirmada" + (d.receita_desde ? " desde " + dataHora(d.receita_desde) : "")); st.prepend(h("b", 'money', brl(d.receita))); box.append(st, err);
+  if (S.eu.role === "SUPER_ADMIN") box.append(botao("Zerar receita confirmada", "alt", () => rodar(err, async () => {
+    if (!confirm("Zerar o contador de receita confirmada? Os pedidos continuam salvos; só a soma do painel recomeça de agora.")) return;
+    await api("/api/admin/receita/zerar", "POST", {}); painel("pedidos"); avisoRapido("Receita confirmada zerada.");
+  })));
   const revisao = d.pedidos.filter(p => p.revisao_pagamento);
   if (revisao.length) {
     box.append(h("h4", null, "Pagamentos que precisam de revisão"),

@@ -251,11 +251,21 @@ test("admin: painel, logs de auditoria e proteção de contas de administração
   const adm = await adminLogado(), d = (await adm.get("/api/admin/dashboard")).dados;
   assert.ok(d.usuarios > 0 && Array.isArray(d.porSorteio));
   // Pendências operacionais: números sempre presentes (zero quando não há nada a fazer).
-  assert.deepEqual(Object.keys(d.operacao).sort(), ["entregas", "estornos", "pix_pendentes", "pix_revisao", "prontos_para_sorteio", "receita", "reembolsos"]);
-  assert.ok(Object.values(d.operacao).every(v => typeof v === "number" && v >= 0));
+  assert.deepEqual(Object.keys(d.operacao).sort(), ["entregas", "estornos", "pix_pendentes", "pix_revisao", "prontos_para_sorteio", "receita", "receita_desde", "reembolsos"]);
+  assert.ok(Object.entries(d.operacao).every(([k, v]) => k === "receita_desde" ? v === null || typeof v === "string" : typeof v === "number" && v >= 0));
   await novoSorteio(adm);
   assert.ok((await adm.get("/api/admin/logs")).dados.some(l => l.acao === "SORTEIO_CRIADO"));
   assert.equal((await adm.put("/api/admin/usuarios/1/status", { status: "SUSPENDED" })).status, 403); // não suspende SUPER_ADMIN
+});
+
+test("admin: zerar receita confirmada recomeça só o contador do painel, sem apagar pedidos", async () => {
+  const adm = await adminLogado(), antes = (await adm.get("/api/admin/pedidos")).dados.pedidos.length;
+  assert.equal((await cliente().post("/api/admin/receita/zerar", {})).status, 401);
+  const r = await adm.post("/api/admin/receita/zerar", {}); assert.equal(r.status, 200); assert.ok(r.dados.receita_desde);
+  const d = (await adm.get("/api/admin/dashboard")).dados.operacao, p = (await adm.get("/api/admin/pedidos")).dados;
+  assert.equal(d.receita, 0); assert.equal(d.receita_desde, r.dados.receita_desde);
+  assert.equal(p.receita, 0); assert.equal(p.pedidos.length, antes);
+  assert.ok((await adm.get("/api/admin/logs")).dados.some(l => l.acao === "RECEITA_ZERADA"));
 });
 
 /* ===== Regressões da auditoria ===== */
