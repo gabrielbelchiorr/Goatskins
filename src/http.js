@@ -19,7 +19,10 @@ const foto = (v, max) => {
   if (v === "") return "";
   const prefixo = typeof v === "string" ? [JPG, WEBP].find(p => v.startsWith(p)) : null;
   if (!prefixo || v.length > max || !/^[A-Za-z0-9+/]+=*$/.test(v.slice(prefixo.length))) throw new Erro("Imagem inválida ou grande demais.");
-  if (prefixo === WEBP) { const b = Buffer.from(v.slice(WEBP.length, WEBP.length + 16), "base64"); if (b.toString("latin1", 0, 4) !== "RIFF" || b.toString("latin1", 8, 12) !== "WEBP") throw new Erro("Imagem inválida ou grande demais."); }
+  const b = Buffer.from(v.slice(prefixo.length, prefixo.length + 16), "base64");
+  if (prefixo === WEBP && (b.toString("latin1", 0, 4) !== "RIFF" || b.toString("latin1", 8, 12) !== "WEBP")) throw new Erro("Imagem inválida ou grande demais.");
+  // JPEG de verdade começa com FF D8 FF (SOI + primeiro marcador); recusa qualquer outro conteúdo com o prefixo jpeg.
+  if (prefixo === JPG && !(b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF)) throw new Erro("Imagem inválida ou grande demais.");
   return v;
 };
 const abrev = n => { const p = String(n).trim().split(/\s+/); return p.length > 1 ? p[0] + " " + p[p.length - 1][0] + "." : p[0]; }; // privacidade (LGPD)
