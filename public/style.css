@@ -70,7 +70,7 @@ footer a{color:var(--gold)}
 :is(.nv,.tab)[data-view=historico]{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7v5h5'/%3E%3C/svg%3E")}
 :is(.nv,.tab)[data-view=bilhetes]{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v14H4zM8 9h8M8 15h8M8 12h8'/%3E%3C/svg%3E")}
 #contaBtn,#tabConta{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M4.5 20v-2a7.5 7.5 0 0 1 15 0v2'/%3E%3C/svg%3E")}
-#adminBtn{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 3-1 3-3 1-2 3 2 2-1 3 2 3h3l2 3 3-1 1-3 3-1 2-3-2-2 1-3-2-3h-3l-2-2Z'/%3E%3Ccircle cx='11.5' cy='12' r='3'/%3E%3C/svg%3E")}
+#adminBtn,#tabAdmin{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 3-1 3-3 1-2 3 2 2-1 3 2 3h3l2 3 3-1 1-3 3-1 2-3-2-2 1-3-2-3h-3l-2-2Z'/%3E%3Ccircle cx='11.5' cy='12' r='3'/%3E%3C/svg%3E")}
 #loginBtn{--nav-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4h6v16h-6M4 12h11m-4-4 4 4-4 4'/%3E%3C/svg%3E")}
 #loginBtn::before{color:inherit}
 .nv:hover{background:rgba(255,255,255,.07);color:#fff}
@@ -1724,3 +1724,44 @@ main .sale-numbers>.sale-checkout.has-selection{position:sticky;z-index:20;botto
 .toast.is-error{border-color:color-mix(in srgb,var(--danger) 45%,transparent);border-left:4px solid var(--danger)}
 @keyframes toast-entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
+
+/* ---------- Celular: só a barra inferior (sem botão de menu nem gaveta lateral) ---------- */
+@media (max-width:820px){
+  .burger,.side,.scrim{display:none!important}
+  .site-header{padding-left:max(16px,env(safe-area-inset-left,0px))}
+  .tabbar{display:flex;align-items:stretch;gap:2px;padding-top:6px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 -10px 28px #0007}
+  .tab{flex:1 1 0;justify-content:flex-start;gap:4px;min-height:0;padding:2px 2px 4px;font-size:11.5px;letter-spacing:.01em;-webkit-tap-highlight-color:transparent}
+  .tab[hidden]{display:none}
+  /* Ícone dentro de uma "pílula" que se acende na aba ativa (padrão de apps modernos). */
+  .tab::before{width:56px;max-width:100%;height:30px;border-radius:15px;mask-size:22px 22px;-webkit-mask-size:22px 22px;transition:background-color var(--duration,.2s),transform .15s}
+  .tab::after{content:"";position:absolute;top:2px;left:50%;width:56px;max-width:calc(100% - 4px);height:30px;border-radius:15px;background:transparent;transform:translateX(-50%) scaleX(.6);opacity:0;transition:transform .2s,opacity .2s;pointer-events:none;z-index:-1}
+  .tab{isolation:isolate}
+  .tab[aria-current=page]{color:var(--text)}
+  .tab[aria-current=page]::before{background:var(--gold)}
+  .tab[aria-current=page]::after{top:2px;left:50%;right:auto;height:30px;border-radius:15px;background:color-mix(in srgb,var(--gold) 16%,transparent);transform:translateX(-50%) scaleX(1);opacity:1}
+  .tab:active::before{transform:scale(.9)}
+  .tab:active{background:none}
+  .tab-badge{top:0;left:calc(50% + 6px)}
+}
+@media (max-width:820px) and (prefers-reduced-motion:reduce){
+  .tab::before,.tab::after{transition:none}
+}
+/* Sair da conta dentro de "Minha conta" */
+.account-logout{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+
+/* ---------- Indicadores de carregamento e conexão ---------- */
+.top-progress{position:fixed;z-index:9000;top:0;left:0;right:0;height:3px;overflow:hidden;pointer-events:none;opacity:0;transition:opacity .2s}
+.top-progress.is-active{opacity:1}
+.top-progress span{display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--gold),color-mix(in srgb,var(--gold) 55%,white));box-shadow:0 0 8px color-mix(in srgb,var(--gold) 70%,transparent);transform-origin:left;transform:scaleX(0)}
+.top-progress.is-active span{animation:top-progress 8s cubic-bezier(.08,.6,.2,1) forwards}
+.top-progress.is-done span{animation:none;transform:scaleX(1);transition:transform .2s}
+@keyframes top-progress{0%{transform:scaleX(0)}20%{transform:scaleX(.45)}60%{transform:scaleX(.75)}100%{transform:scaleX(.92)}}
+.slow-net{position:fixed;z-index:9001;top:12px;left:50%;width:max-content;max-width:calc(100% - 32px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 14px;border:1px solid var(--line-strong);border-radius:999px;background:var(--surface-raised);color:var(--text);font-size:13px;box-shadow:0 8px 24px #0006;transform:translate(-50%,-140%);opacity:0;transition:transform .25s,opacity .25s;pointer-events:none}
+.slow-net.is-visible{transform:translate(-50%,0);opacity:1}
+.offline-bar{position:fixed;z-index:9002;top:0;left:0;right:0;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top,0px));background:#7a2f2f;color:#fff;font-size:14px;font-weight:600;text-align:center;box-shadow:0 6px 18px #0006}
+.offline-bar[hidden]{display:none}
+body.is-offline .slow-net{display:none}
+@media (prefers-reduced-motion:reduce){
+  .top-progress.is-active span{animation:none;transform:scaleX(.6)}
+  .slow-net,.top-progress{transition:none}
+}

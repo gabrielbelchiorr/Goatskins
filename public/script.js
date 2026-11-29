@@ -27,13 +27,53 @@ const admin = () => !!S.eu && (S.eu.role === "ADMIN" || S.eu.role === "SUPER_ADM
 /* Requisições à API com o cabeçalho exigido pela proteção CSRF. */
 /* Sem rede ou com o servidor demorando, o navegador lança mensagens técnicas ("Failed to fetch",
    "signal timed out"). Aqui elas viram um texto que a pessoa entende. */
+/* Indicador de carregamento: barra fina no topo enquanto houver requisição em andamento por mais de
+   250 ms (respostas rápidas não piscam) e um aviso discreto quando a conexão está lenta (> 6 s). */
+const carregando = (() => {
+  let ativos = 0, mostrar = null, lento = null, barra = null, aviso = null;
+  const garantir = () => {
+    if (barra) return;
+    barra = h('div', 'top-progress'); barra.setAttribute('aria-hidden', 'true'); barra.append(h('span'));
+    aviso = h('div', 'slow-net', 'Conexão lenta. Ainda carregando…'); aviso.setAttribute('role', 'status'); aviso.setAttribute('aria-live', 'polite');
+    document.body.append(barra, aviso);
+  };
+  return {
+    inicio() {
+      if (ativos++ > 0) return;
+      garantir(); barra.classList.remove('is-done');
+      mostrar = setTimeout(() => barra.classList.add('is-active'), 250);
+      lento = setTimeout(() => aviso.classList.add('is-visible'), 6000);
+    },
+    fim() {
+      if (--ativos > 0) return;
+      ativos = 0; clearTimeout(mostrar); clearTimeout(lento);
+      if (barra.classList.contains('is-active')) { barra.classList.add('is-done'); setTimeout(() => { if (!ativos) barra.classList.remove('is-active', 'is-done'); }, 320); }
+      aviso.classList.remove('is-visible');
+    }
+  };
+})();
 async function buscar(url, opcoes) {
+  carregando.inicio();
   try { return await fetch(url, opcoes); }
   catch (e) {
     if (e && (e.name === "TimeoutError" || e.name === "AbortError")) throw new Error("O servidor demorou para responder. Confira sua conexão e tente de novo.");
     throw new Error(navigator.onLine === false ? "Você está sem internet. Conecte-se e tente de novo." : "Não foi possível falar com o servidor. Tente de novo em instantes.");
   }
+  finally { carregando.fim(); }
 }
+/* Sem internet: faixa fixa avisando; quando a conexão volta, atualiza os dados sozinho. */
+(() => {
+  let faixa = null;
+  const atualizar = () => {
+    const off = navigator.onLine === false;
+    if (off && !faixa) { faixa = h('div', 'offline-bar', 'Você está sem internet. Assim que a conexão voltar, atualizamos tudo sozinhos.'); faixa.setAttribute('role', 'alert'); document.body.append(faixa); }
+    if (faixa) faixa.hidden = !off;
+    document.body.classList.toggle('is-offline', off);
+  };
+  window.addEventListener('offline', atualizar);
+  window.addEventListener('online', () => { atualizar(); if (typeof carregar === 'function') carregar().catch(() => {}); });
+  atualizar();
+})();
 async function api(url, method, body, mfaRetry = false) {
   const r = await buscar(url, { method: method || "GET", credentials: "same-origin", signal: AbortSignal.timeout(20000),
     headers: { "Content-Type": "application/json", "X-Requested-With": "goatskins" }, body: body ? JSON.stringify(body) : undefined });
@@ -638,7 +678,8 @@ function render() {
   tabConta.replaceChildren(h("span", null, rotuloConta));
   if (S.eu && S.naoLidas) tabConta.append(h("i", "tab-badge", String(Math.min(S.naoLidas, 99))));
   tabConta.setAttribute("aria-label", S.eu ? "Minha conta" + (S.naoLidas ? ", " + S.naoLidas + plural(S.naoLidas, " notificação não lida", " notificações não lidas") : "") : "Entrar ou cadastrar");
-  $("adminBtn").hidden = !admin();
+  $("adminBtn").hidden = !admin(); $("tabAdmin").hidden = !admin();
+  $("tabbar").classList.toggle("has-admin", admin());
   const f = $("faixa"); f.innerHTML = "";
   f.hidden = !(S.eu && !S.eu.email_verificado);
   if (!f.hidden) f.append(botao("Confirmar e-mail", "", verificarEmailModal));
@@ -1080,7 +1121,10 @@ async function conta() {
   }
   grid.append(card('Dados pessoais', 'Mantenha suas informações de contato atualizadas.', dadosForm), card('Segurança', 'Uma senha forte ajuda a proteger sua conta.', senhaForm));
   const danger = h('details', 'account-danger'); danger.append(h('summary', null, 'Excluir minha conta (LGPD)'), excluirForm);
-  wrapper.append(head, identity, grid, card('Notificações', 'Atualizações sobre sua conta e suas participações.', notas), danger);
+  // Sair fica aqui também: no celular não há menu lateral, e a aba "Conta" abre esta tela.
+  const sairErr = h('p', 'err'); sairErr.setAttribute('role', 'alert');
+  const sair = h('div', 'account-logout'); sair.append(botao('Sair da conta', 'alt', () => rodar(sairErr, sairDaConta)), sairErr);
+  wrapper.append(head, identity, grid, card('Notificações', 'Atualizações sobre sua conta e suas participações.', notas), danger, sair);
   openModal(true, wrapper); $('modalBody').parentElement.classList.add('account-dialog');
 }
 
@@ -1570,6 +1614,7 @@ function abaVisual(box) {
 /* ---------- Menu lateral (botão de 3 barras) ---------- */
 const mobileMQ = window.matchMedia("(max-width: 820px)");
 function menuAberto(aberto, guardar) {
+  if (mobileMQ.matches) aberto = false; // no celular a navegação é só a barra inferior (a gaveta lateral não existe)
   const restoreFocus = !aberto && $('menuLateral').contains(document.activeElement);
   document.body.classList.toggle("menu-closed", !aberto);
   $("menuBtn").setAttribute("aria-expanded", String(aberto));
@@ -1602,13 +1647,14 @@ document.querySelectorAll(":is(.nv,.tab)[data-view]").forEach(b => b.addEventLis
 }));
 $("loginBtn").addEventListener("click", async () => { if (S.eu) { try { await sairDaConta(); } catch (e) { aviso("Não foi possível sair", e.message); } } else if (confirmacaoPendente) confirmarCadastroModal(); else authModal("entrar"); });
 $("contaBtn").addEventListener("click", () => conta().catch(e => aviso("Ops", e.message)));
-// Aba "Conta"/"Entrar" da barra inferior: nunca faz logout (a saída fica no menu lateral).
+// Aba "Conta"/"Entrar" da barra inferior: abre "Minha conta" (onde também fica "Sair da conta").
 $("tabConta").addEventListener("click", () => {
   if (mobileMQ.matches) menuAberto(false);
   if (S.eu) conta().catch(e => aviso("Ops", e.message));
   else if (confirmacaoPendente) confirmarCadastroModal(); else authModal("entrar");
 });
 $("adminBtn").addEventListener("click", () => painel("painel"));
+$("tabAdmin").addEventListener("click", () => painel("painel"));
 carregar().then(async () => {
   const q = new URLSearchParams(location.search);
   if (q.get("msg") === "email-verificado") mensagemAuth("E-mail confirmado!", "Pronto, agora você já pode participar dos sorteios.", 'Continuar', closeModal);
