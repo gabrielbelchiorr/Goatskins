@@ -65,9 +65,11 @@ async function iniciar(dados, ip, legacyUser = null) {
     const existente = await db.get('SELECT id, email, hash, status, email_verificado FROM users WHERE lower(email)=? OR lower(contato)=?', [p.email, p.email]);
     if (legacyUser && (!existente || existente.id !== legacyUser.id || existente.hash !== legacyUser.hash || existente.status !== 'ACTIVE' || existente.email_verificado === 1)) throw invalido();
     const aviso = !!existente && !legacyUser; // mesmo fluxo de reenvio, sem revelar existência pela API
-    await db.run(`INSERT INTO pending_registrations(token_hash,email,nome,telefone,password_hash,consentimento_em,user_id,codigo_hash,expira,cadastro_expira,criado_em,aviso)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, [p.token_hash, p.email, p.nome, p.telefone || null, p.hash, p.consentimento_em || null,
-      legacyUser ? legacyUser.id : null, p.codigo_hash, now + CODIGO_MS, now + CADASTRO_MS, agora(), aviso ? 1 : 0]);
+    const o = p.origem || {};
+    await db.run(`INSERT INTO pending_registrations(token_hash,email,nome,telefone,password_hash,consentimento_em,user_id,codigo_hash,expira,cadastro_expira,criado_em,aviso,origem,origem_meio,origem_campanha)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, [p.token_hash, p.email, p.nome, p.telefone || null, p.hash, p.consentimento_em || null,
+      legacyUser ? legacyUser.id : null, p.codigo_hash, now + CODIGO_MS, now + CADASTRO_MS, agora(), aviso ? 1 : 0,
+      o.origem || null, o.meio || null, o.campanha || null]);
     return aviso;
   });
   const entrega = await entregar(p, codigo, avisoConta);
@@ -112,8 +114,9 @@ async function confirmar(ctx) {
       uid = r.id;
     } else {
       if (await db.get('SELECT 1 FROM users WHERE lower(email)=? OR lower(contato)=?', [p.email, p.email])) return false;
-      const r = await db.get(`INSERT INTO users(nome,contato,email,telefone,hash,role,email_verificado,criado_em,atualizado_em,consentimento_em)
-        VALUES(?,?,?,?,?,'USER',1,?,?,?) ON CONFLICT DO NOTHING RETURNING id`, [p.nome, p.email, p.email, p.telefone, p.password_hash, now, now, p.consentimento_em]);
+      const r = await db.get(`INSERT INTO users(nome,contato,email,telefone,hash,role,email_verificado,criado_em,atualizado_em,consentimento_em,origem,origem_meio,origem_campanha)
+        VALUES(?,?,?,?,?,'USER',1,?,?,?,?,?,?) ON CONFLICT DO NOTHING RETURNING id`, [p.nome, p.email, p.email, p.telefone, p.password_hash, now, now, p.consentimento_em,
+        p.origem, p.origem_meio, p.origem_campanha]);
       if (!r) return false;
       uid = r.id;
       await db.run('UPDATE users SET celular=? WHERE id=?', [p.telefone,uid]);
