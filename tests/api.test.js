@@ -272,6 +272,38 @@ test("admin: zerar receita confirmada recomeça só o contador do painel, sem ap
 const net = require("node:net");
 const bruto = linha => new Promise(res => { const s = net.connect(PORT, "localhost", () => s.write(linha + " HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")); let d = ""; s.on("data", x => d += x); s.on("close", () => res(d)); s.on("error", () => res(d)); });
 
+test("origem: visitas contadas sem dados pessoais e cadastro guarda a origem do link", async () => {
+  const c = cliente();
+  assert.equal((await c.post("/api/origem", { origem: "Instagram", meio: "bio", campanha: "lotus-negra" })).status, 200);
+  assert.equal((await c.post("/api/origem", { origem: "instagram", meio: "bio", campanha: "lotus-negra" })).status, 200);
+  assert.equal((await c.post("/api/origem", { origem: "site-qualquer", meio: "xyz", campanha: "<script>" })).status, 200);
+  assert.equal((await c.post("/api/origem", {})).status, 200); // sem origem: nada é contado
+  assert.equal((await c.chamar("POST", "/api/origem", { origem: "instagram" }, { "X-Requested-With": "" })).status, 403);
+  assert.deepEqual(dbLer("SELECT origem, meio, campanha, n FROM visitas_origem ORDER BY origem"),
+    [{ origem: "instagram", meio: "bio", campanha: "lotus-negra", n: 2 }, { origem: "outro", meio: "outro", campanha: "outra", n: 1 }]);
+  assert.deepEqual(dbLer("SELECT column_name FROM information_schema.columns WHERE table_name='visitas_origem' ORDER BY column_name").map(r => r.column_name),
+    ["campanha", "dia", "meio", "n", "origem"]); // nenhum IP ou identificador
+
+  const email = "origem-insta@teste.com";
+  const r = await c.post("/api/registro", { nome: "Origem Teste", email, senha: "Fixa9Kp2x", maior18: true, consentimento: true,
+    origem: { origem: "instagram", meio: "stories", campanha: "dezembro" } });
+  assert.equal(r.status, 200);
+  assert.equal((await c.post("/api/confirmar-cadastro", { token: r.dados.token, codigo: tokenDe(email, /é: (\d{6})/) })).status, 200);
+  assert.deepEqual(dbLer("SELECT origem, origem_meio, origem_campanha FROM users WHERE email=?", email)[0],
+    { origem: "instagram", origem_meio: "stories", origem_campanha: "dezembro" });
+  const semOrigem = await novoUsuario();
+  assert.equal(dbLer("SELECT origem FROM users WHERE email=?", semOrigem.email)[0].origem, null);
+  assert.equal((await c.post("/api/registro", { nome: "Origem Ruim", email: "origem-ruim@teste.com", senha: "Fixa9Kp2x", maior18: true, consentimento: true, origem: "instagram" })).status, 200);
+  assert.equal(dbLer("SELECT origem FROM pending_registrations WHERE email=?", "origem-ruim@teste.com")[0].origem, null);
+
+  const adm = await adminLogado(), d = await adm.get("/api/admin/dashboard");
+  assert.equal(d.status, 200);
+  const linha = (o, m) => d.dados.origens.find(x => x.origem === o && x.meio === m);
+  assert.deepEqual(linha("instagram", "bio"), { origem: "instagram", meio: "bio", visitas_7: 2, visitas_30: 2, cadastros_7: 0, cadastros_30: 0 });
+  assert.deepEqual(linha("instagram", "stories"), { origem: "instagram", meio: "stories", visitas_7: 0, visitas_30: 0, cadastros_7: 1, cadastros_30: 1 });
+  assert.ok(linha("sem origem", "").cadastros_30 >= 1);
+});
+
 test("URL malformada não derruba o servidor (antes: GET // causava crash)", async () => {
   for (const u of ["GET //", "GET ///x", "GET http://", "GET /%E0%A4%A"]) assert.match(await bruto(u), /^HTTP\/1\.1 (400|404)/);
   assert.equal((await cliente().get("/api/estado")).status, 200); // continua vivo

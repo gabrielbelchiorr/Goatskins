@@ -101,6 +101,23 @@ async function api(url, method, body, mfaRetry = false) {
   if (!r.ok) throw new Error(d.erro || (r.status === 429 ? "Muitas tentativas. Aguarde um pouco." : r.status >= 500 ? "Erro no servidor. Tente novamente em instantes." : "Erro " + r.status));
   return d;
 }
+/* Origem da visita (links com UTM, como o da bio do Instagram): conta uma vez por sessão do navegador,
+   de forma agregada no servidor, e acompanha o cadastro feito nesta mesma visita. Nada identifica a pessoa. */
+const ORIGEM_CHAVE = "goatskins-origem";
+function origemDaVisita() { try { return JSON.parse(sessionStorage.getItem(ORIGEM_CHAVE) || "null"); } catch (_) { return null; } }
+(() => {
+  if (origemDaVisita()) return;
+  const p = new URLSearchParams(location.search);
+  let origem = p.get("utm_source") || "", meio = p.get("utm_medium") || "";
+  const campanha = p.get("utm_campaign") || "";
+  if (!origem) { // o navegador do app do Instagram costuma informar l.instagram.com como referência
+    try { if (document.referrer && /(^|\.)instagram\.com$/i.test(new URL(document.referrer).hostname)) { origem = "instagram"; meio = "link"; } } catch (_) { /* referência inválida */ }
+  }
+  if (!origem) return;
+  const dados = { origem: origem.slice(0, 40), meio: meio.slice(0, 40), campanha: campanha.slice(0, 40) };
+  try { sessionStorage.setItem(ORIGEM_CHAVE, JSON.stringify(dados)); } catch (_) { /* funciona sem storage: só não acompanha o cadastro */ }
+  api("/api/origem", "POST", dados).catch(() => { /* a contagem é opcional */ });
+})();
 async function carregar() {
   S = await api("/api/estado");
   window.GoatSkinViewer?.configure?.({key:S.viewer3d?.key || ''});
@@ -858,7 +875,7 @@ function authModal(modo, emailInicial = "") {
     if (esq) { await api("/api/esqueci-senha", "POST", { email: email.i.value }); return mensagemAuth("Confira seu e-mail", "Solicitação recebida. Se existir uma conta com esse e-mail, confira a caixa de entrada e o spam. Se não chegar, tente novamente mais tarde.", 'Voltar para entrar', () => authModal('entrar', email.i.value)); }
     if (reset) { await api("/api/redefinir-senha", "POST", { token: modo.slice(6), senha: pw.i.value }); pw.i.value = ''; return mensagemAuth("Senha alterada", "Agora é só entrar com a nova senha.", 'Entrar', () => authModal('entrar')); }
     if (criar && (!ck1.checked || !ck2.checked)) throw new Error("Confirme a idade e aceite os termos e a política de privacidade.");
-    const resposta = await api(criar ? "/api/registro" : "/api/login", "POST", criar ? { nome: nome.i.value, email: email.i.value, telefone: tel.i.value, senha: pw.i.value, maior18: ck1.checked, consentimento: ck2.checked } : { email: email.i.value, senha: pw.i.value });
+    const resposta = await api(criar ? "/api/registro" : "/api/login", "POST", criar ? { nome: nome.i.value, email: email.i.value, telefone: tel.i.value, senha: pw.i.value, maior18: ck1.checked, consentimento: ck2.checked, origem: origemDaVisita() } : { email: email.i.value, senha: pw.i.value });
     pw.i.value = "";
     if (resposta.pendente) {
       guardarConfirmacao({ ...resposta, email: email.i.value.trim().toLowerCase(), modo: criar ? "criar" : "entrar" });
@@ -1201,6 +1218,11 @@ async function abaPainel(box) {
     .forEach(([t, v]) => { const s = h("div", "stat", t); s.prepend(h("b", null, String(v))); box.append(s); });
   box.append(h("h4", null, "Sorteios"), tabela(["Sorteio", "Status", "Escolhidos"], d.porSorteio.map(s => [s.premio, s.status, s.escolhidos + "/" + s.max])),
     h("h4", null, "Últimas escolhas"), tabela(["Quando", "Sorteio", "Nº", "Pessoa"], d.ultimas.map(u => [dataHora(u.criado_em), u.premio, u.n, u.nome + " (" + u.email + ")"])));
+  const origens = d.origens || [];
+  box.append(h("h4", null, "Origem das visitas e cadastros"), origens.length
+    ? tabela(["Origem", "Meio", "Visitas 7 dias", "Cadastros 7 dias", "Visitas 30 dias", "Cadastros 30 dias"],
+      origens.map(o => [o.origem, o.meio || "-", o.visitas_7, o.cadastros_7, o.visitas_30, o.cadastros_30]))
+    : h("p", "muted", "Nenhuma visita com origem registrada ainda. Use links com utm_source, como ?utm_source=instagram&utm_medium=bio."));
 }
 
 /* Um modelo contém somente os campos configuráveis. Aplicar preenche este formulário;
