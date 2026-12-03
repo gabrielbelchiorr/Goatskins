@@ -36,7 +36,8 @@ const rotas = [
       operacao: { receita: (o.receita_centavos || 0) / 100, receita_desde: o.receita_desde || null, pix_pendentes: o.pix_pendentes || 0, pix_revisao: o.pix_revisao || 0,
         reembolsos: o.reembolsos || 0, estornos: o.estornos || 0, entregas: o.entregas || 0, prontos_para_sorteio: o.prontos_para_sorteio || 0 },
       usuarios, verificados, sorteios, participacoes,
-      hoje: participacoesHoje.n, semana: participacoesSemana.n, porSorteio, ultimas
+      hoje: participacoesHoje.n, semana: participacoesSemana.n, porSorteio, ultimas,
+      origens: await require("./origem").resumo()
     };
   }, "admin"],
   ["GET", /^\/api\/admin\/usuarios$/, () => db.all("SELECT id, nome, email, role, status, email_verificado, criado_em FROM users ORDER BY id DESC LIMIT 200"), "admin"],

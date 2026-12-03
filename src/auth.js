@@ -85,7 +85,7 @@ const rotas = [
     if (!senhaOk(b.senha)) throw new Erro(SENHA_MSG);
     if (senhaComum(b.senha, pessoais(email, nome))) throw new Erro(SENHA_COMUM_MSG);
     if (b.maior18 !== true || b.consentimento !== true) throw new Erro("Confirme que tem 18 anos ou mais e aceite os termos e a política de privacidade.");
-    return registration.iniciar({ nome, email, telefone: tel, hash: await hashSenha(b.senha), consentimento_em: agora() }, ip);
+    return registration.iniciar({ nome, email, telefone: tel, hash: await hashSenha(b.senha), consentimento_em: agora(), origem: require("./origem").normalizar(b.origem) }, ip);
   }],
   ["POST", /^\/api\/login$/, async ctx => {
     const ip = ctx.ip; limite("login:" + chaveIp(ip), 30, 6e5);

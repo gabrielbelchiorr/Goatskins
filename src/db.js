@@ -285,6 +285,16 @@ END $$;
 ALTER TABLE admin_mfa ADD COLUMN email_hash TEXT;
 `
 ,
+/* 17: origem das visitas (contagem agregada por dia, sem dados pessoais) e do cadastro (UTM da visita). Aditiva. */ `
+CREATE TABLE visitas_origem(
+ dia TEXT NOT NULL, origem TEXT NOT NULL, meio TEXT NOT NULL DEFAULT '', campanha TEXT NOT NULL DEFAULT '',
+ n INTEGER NOT NULL DEFAULT 0 CHECK (n >= 0),
+ PRIMARY KEY(dia, origem, meio, campanha)
+);
+ALTER TABLE pending_registrations ADD COLUMN origem TEXT, ADD COLUMN origem_meio TEXT, ADD COLUMN origem_campanha TEXT;
+ALTER TABLE users ADD COLUMN origem TEXT, ADD COLUMN origem_meio TEXT, ADD COLUMN origem_campanha TEXT;
+`
+,
 /* próximas alterações: acrescente novos itens a este array (nunca edite os já aplicados) */
 ];
 
