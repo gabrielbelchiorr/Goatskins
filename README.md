@@ -1,6 +1,50 @@
-﻿# GOATSKINS
+# GOATSKINS
 
-Site de sorteios de skins com cadastro por e-mail, painel administrativo e pagamento por Pix pelo Mercado Pago.
+**Plataforma de sorteios de skins de Counter-Strike 2 com pagamento via Pix, em produção.**
+
+🌐 **[goatskins.com.br](https://goatskins.com.br)** · 🇺🇸 [English version](README.en.md)
+
+![Node.js](https://img.shields.io/badge/Node.js_22-339933?logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![Testes](https://github.com/gabrielbelchiorr/Goatskins/actions/workflows/tests.yml/badge.svg)
+
+| Página inicial | Sorteio |
+| --- | --- |
+| ![Página inicial](docs/img/home.png) | ![Página do sorteio](docs/img/desktop.png) |
+
+| Celular | Sorteio no celular |
+| --- | --- |
+| <img src="docs/img/mobile.png" width="260" alt="Versão para celular"> | <img src="docs/img/mobile-sorteio.png" width="260" alt="Sorteio no celular"> |
+
+## Sobre
+
+Projeto que desenvolvi sozinho, da ideia ao deploy, e que opero em produção: back-end, front-end, banco de dados, integração de pagamento, segurança, testes e CI/CD.
+
+- **Sorteios com Pix:** escolha de números, reserva temporária, QR code e copia e cola, com confirmação automática por webhook do Mercado Pago.
+- **Sorteio verificável:** o servidor publica antes o hash SHA-256 de uma semente secreta e a revela depois, para qualquer pessoa conferir o resultado (commit-reveal).
+- **Painel administrativo:** operação (receita, Pix pendentes, reembolsos, entregas), sorteios, predefinições, pedidos, usuários e papéis, logs de auditoria e aparência do site.
+- **Contas:** verificação de e-mail, validação de celular brasileiro, recuperação de senha, notificações e exclusão com anonimização (LGPD).
+- **Experiência:** visualizador 3D das skins, roleta animada, navegação mobile por barra inferior, indicadores de carregamento, de conexão lenta e de modo offline, skeleton loaders e acessibilidade.
+
+## Destaques técnicos
+
+- **Node.js 22 sem framework:** servidor HTTP, roteamento e validação próprios. Só 2 dependências de produção (`pg` e `qrcode-generator`), para reduzir a superfície de ataque.
+- **PostgreSQL:** migrações versionadas com advisory lock, transações, SQL 100% parametrizado e controle de concorrência (12 pessoas disputando o mesmo número, só uma consegue).
+- **Pagamentos à prova de fraude:** preço calculado só no servidor, webhook com assinatura HMAC, pedido conferido de novo na API do Mercado Pago e processamento idempotente.
+- **Segurança:** MFA TOTP para administradores com segredo cifrado (AES-256-GCM), senhas com scrypt, CSP sem `unsafe-inline`, CSRF, proteção contra IDOR e mass assignment, validação de upload por assinatura do arquivo, limites de requisição persistidos e Cloudflare Turnstile.
+- **Qualidade:** 356 testes automatizados (unitários, API com PostgreSQL real, navegador, concorrência e segurança), GitHub Actions e CodeQL a cada push, deploy contínuo no Render.
+
+## O que aprendi
+
+- **Dinheiro real muda tudo:** nunca confiar no que vem do navegador nem só na notificação do gateway; conferir na fonte e tornar cada operação idempotente.
+- **Segurança é processo:** fiz uma auditoria defensiva de 14 vetores (IDOR, XSS, SQL injection, elevação de privilégio, OTP, upload) e transformei cada achado em teste de regressão.
+- **Concorrência de verdade:** transações e travas no banco para que dois pagamentos nunca levem o mesmo número.
+- **Menos dependências, mais controle:** construir o servidor sem framework me fez entender o que os frameworks escondem (cookies, CSRF, cabeçalhos, streaming do corpo).
+- **Testes que protegem produção:** a suíte se recusa a rodar contra um banco que não seja descartável.
+- **Produto é mais que código:** UX no celular com internet fraca, LGPD, alertas para a operação e um painel que mostra primeiro o que precisa de ação.
+
+---
 
 ## Desenvolvimento
 
